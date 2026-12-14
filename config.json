@@ -1,0 +1,122 @@
+{
+  "start_date": "2026-06-01",
+  "data_dir": "data",
+  "post_request_delay_seconds": 1,
+  "request_timeout_seconds": 20,
+  "http_proxy_mode": "system",
+  "source_publication_hour_shanghai": 20,
+  "consecutive_failure_limit": 3,
+  "source_attempts": 2,
+  "optional_markets": [
+    "bj"
+  ],
+  "amount_tolerance_cny": 1000000,
+  "qfq_enabled": true,
+  "qfq_sources": {
+    "sh": [
+      "tencent",
+      "sohu"
+    ],
+    "sz": [
+      "tencent",
+      "sohu"
+    ],
+    "bj": [
+      "tencent",
+      "sohu"
+    ]
+  },
+  "supervision": {
+    "restart_delays": [
+      10,
+      30,
+      60,
+      120,
+      300
+    ],
+    "burst_limit": 5,
+    "cooldown_seconds": 900,
+    "stable_reset_seconds": 600,
+    "poll_seconds": 2,
+    "scope_retry_limit": 2
+  },
+  "daily_sources": {
+    "sh": [
+      "baostock",
+      "tencent"
+    ],
+    "sz": [
+      "tencent",
+      "sina"
+    ],
+    "bj": [
+      "tencent",
+      "sina"
+    ]
+  },
+  "daily_fallback_sources": {
+    "sh": [
+      "sohu",
+      "sina",
+      "eastmoney"
+    ],
+    "sz": [
+      "baostock",
+      "sohu",
+      "eastmoney"
+    ],
+    "bj": [
+      "eastmoney"
+    ]
+  },
+  "qfq_fallback_sources": {
+    "sh": [
+      "baostock",
+      "sina",
+      "eastmoney"
+    ],
+    "sz": [
+      "baostock",
+      "sina",
+      "eastmoney"
+    ],
+    "bj": [
+      "sina",
+      "eastmoney"
+    ]
+  },
+  "board_sources": [
+    "ths",
+    "shenwan",
+    "eastmoney"
+  ],
+  "board_types": {
+    "ths": [
+      "industry",
+      "concept"
+    ],
+    "shenwan": [
+      "industry_l1",
+      "industry_l2",
+      "industry_l3"
+    ],
+    "eastmoney": [
+      "industry",
+      "concept",
+      "region"
+    ]
+  },
+  "board_http_proxy_mode": "system",
+  "board_post_request_delay_seconds": 3,
+  "board_start_date": "2025-01-01",
+  "board_ths_channel": "public",
+  "board_ths_extra_industry_codes": [
+    "884312",
+    "884310",
+    "884001",
+    "884309",
+    "884311",
+    "884125"
+  ],
+  "board_tencent_verification": true
+}

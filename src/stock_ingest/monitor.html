@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>采集状态 · 股票数据</title>
+  <style>
+    :root { --bg:#f5f7f8; --surface:#fff; --ink:#172d3b; --muted:#677986; --line:#e2e9ec; --accent:#087f73; --good:#087f73; --warn:#ad6710; --bad:#bd3d3d; --shadow:0 4px 24px #172d3b05; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter,"Segoe UI","Microsoft YaHei",system-ui,sans-serif; font-size:14px; line-height:1.6; }
+    button { font:inherit; }
+    main { max-width:1180px; margin:0 auto; padding:36px 32px 24px; }
+    .masthead { display:flex; align-items:center; justify-content:space-between; gap:20px; margin-bottom:28px; }
+    .eyebrow { color:var(--accent); font-size:12px; font-weight:650; letter-spacing:.12em; margin:0 0 5px; }
+    h1 { margin:0; font-size:27px; letter-spacing:-.04em; font-weight:650; }
+    .refresh-area { text-align:right; }
+    .refresh-line { display:flex; align-items:center; justify-content:flex-end; gap:12px; }
+    .connection { font-size:13px; color:var(--muted); }
+    .connection[data-tone="good"] { color:var(--good); }
+    .connection[data-tone="bad"] { color:var(--bad); }
+    .refresh-button { border:1px solid var(--line); border-radius:7px; padding:7px 12px; color:var(--ink); background:var(--surface); cursor:pointer; transition:background .15s; }
+    .refresh-button:hover { background:#edf5f3; }
+    .refresh-button:disabled { opacity:.55; cursor:wait; }
+    .refresh-button:focus-visible { outline:3px solid #087f7350; outline-offset:3px; }
+    .refresh-note { margin:7px 0 0; color:var(--muted); font-size:12px; }
+    .alert { padding:13px 17px; margin-bottom:18px; border:1px solid #efc7c0; background:#fff2ef; border-radius:9px; color:#953f2f; }
+    [hidden] { display:none !important; }
+    .overview { display:grid; grid-template-columns:1fr 1.55fr; gap:20px; }
+    .panel { background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); }
+    .status-panel { padding:24px; display:flex; flex-direction:column; }
+    .section-label { font-size:13px; font-weight:500; color:var(--muted); margin:0; }
+    .state { display:flex; align-items:center; gap:10px; margin:17px 0 9px; min-height:38px; }
+    .state-dot { flex:none; width:10px; height:10px; border-radius:50%; background:#94a4ad; box-shadow:0 0 0 5px #94a4ad14; }
+    .state[data-tone="good"] .state-dot { background:var(--good); box-shadow:0 0 0 5px #087f7312; }
+    .state[data-tone="warn"] .state-dot { background:var(--warn); box-shadow:0 0 0 5px #ad671012; }
+    .state[data-tone="bad"] .state-dot { background:var(--bad); box-shadow:0 0 0 5px #bd3d3d12; }
+    .state-label { font-size:24px; line-height:1.35; font-weight:650; letter-spacing:-.025em; }
+    .state-desc { color:var(--muted); margin:0; min-height:45px; font-size:13px; }
+    .processes { display:flex; flex-wrap:wrap; gap:8px; margin:22px 0 16px; }
+    .process { background:#f5f7f8; border:1px solid var(--line); border-radius:6px; padding:4px 9px; font-size:12px; color:var(--muted); }
+    .process[data-tone="good"] { border-color:#cbe6df; background:#f0f9f6; color:var(--good); }
+    .daemon { border-top:1px solid var(--line); padding:15px 0; }
+    .daemon-label { margin:0; font-size:13px; font-weight:600; }
+    .daemon-label[data-tone="good"] { color:var(--good); }
+    .daemon-label[data-tone="warn"] { color:var(--warn); }
+    .daemon-label[data-tone="bad"] { color:var(--bad); }
+    .daemon-desc,.daemon-meta { margin:5px 0 0; color:var(--muted); font-size:12px; }
+    .status-bottom { margin-top:auto; padding-top:16px; border-top:1px solid var(--line); display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:12px; }
+    .status-bottom strong { color:var(--ink); font-weight:500; }
+    .progress-panel { padding:24px 28px; }
+    .progress-head { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin:10px 0 17px; }
+    .progress-value { font-size:43px; font-weight:650; line-height:1.2; letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
+    .progress-fraction { color:var(--muted); padding-bottom:4px; }
+    .progress-track { width:100%; height:9px; border-radius:9px; background:#e8efef; overflow:hidden; }
+    .progress-fill { height:100%; width:0; background:var(--accent); border-radius:9px; transition:width .4s ease; }
+    .progress-breakdown { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin:24px 0 18px; }
+    .mini-label { display:block; font-size:12px; color:var(--muted); margin-bottom:3px; }
+    .mini-value { font-size:23px; line-height:1.3; font-weight:600; font-variant-numeric:tabular-nums; }
+    .progress-note { border-top:1px solid var(--line); padding-top:15px; color:var(--muted); font-size:12px; margin:0; }
+    .scope-note { margin:5px 0 0; font-size:12px; color:var(--muted); }
+    .overall-status { margin:12px 0 0; font-size:12px; color:var(--muted); }
+    .overall-status[data-tone="warn"] { color:var(--warn); }
+    .optional-policy { margin:15px 0; padding:12px 14px; border:1px solid #dbe6ea; border-radius:7px; background:#f7fafb; }
+    .optional-policy p { margin:0; font-size:12px; }
+    .optional-policy p + p { margin-top:7px; }
+    .optional-policy .optional-note { color:var(--muted); }
+    .round-panel { padding:20px 24px; margin-top:20px; }
+    .round-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .round-summary { font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .round-summary strong { font-size:21px; color:var(--ink); margin-right:12px; font-weight:600; }
+    .round-panel .progress-track { height:5px; margin:16px 0 12px; }
+    .round-panel .progress-fill { background:#78979c; }
+    .round-details { display:flex; flex-wrap:wrap; gap:8px 24px; color:var(--muted); font-size:12px; }
+    .round-details strong { color:var(--ink); font-weight:500; }
+    .metrics { display:grid; grid-template-columns:1.15fr 1fr 1fr; gap:20px; margin:20px 0; }
+    .metric { padding:19px 24px; }
+    .metric-value { font-size:28px; font-weight:650; line-height:1.35; letter-spacing:-.035em; margin:8px 0 4px; font-variant-numeric:tabular-nums; }
+    .metric-caption { color:var(--muted); font-size:12px; margin:0; }
+    .metric-value .unit { font-size:13px; font-weight:400; color:var(--muted); letter-spacing:0; margin-left:6px; }
+    .notice-box { margin-bottom:20px; padding:16px 20px; background:#fffbf3; border:1px solid #eee0bc; border-radius:10px; color:#886420; }
+    .notice-box ul { margin:0; padding-left:18px; }
+    .notice-box li + li { margin-top:5px; }
+    .table-panel { overflow:hidden; }
+    .panel-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:20px 24px 16px; }
+    h2 { font-size:15px; font-weight:600; margin:0; }
+    .panel-hint { margin:0; font-size:12px; color:var(--muted); }
+    .table-scroll { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; white-space:nowrap; text-align:right; }
+    th { background:#f8fafb; color:var(--muted); font-size:12px; font-weight:500; padding:11px 24px; }
+    td { padding:12px 24px; border-top:1px solid #edf1f3; font-variant-numeric:tabular-nums; }
+    th:first-child, td:first-child { text-align:left; }
+    td:first-child { font-weight:600; color:#294958; }
+    td[data-issue="true"] { color:var(--warn); font-weight:600; }
+    tbody tr:hover { background:#fbfcfd; }
+    .empty-state { text-align:center; padding:35px 24px; color:var(--muted); }
+    .task-panel { margin-top:20px; padding:21px 24px; }
+    .details { margin:14px 0 0; display:grid; grid-template-columns:1fr 1fr 1.1fr; gap:18px 24px; }
+    .detail { min-width:0; }
+    dt { color:var(--muted); font-size:12px; margin-bottom:5px; }
+    dd { margin:0; overflow-wrap:anywhere; font-size:13px; }
+    .detail-wide { grid-column:1 / -1; border-top:1px solid var(--line); padding-top:14px; }
+    .path { font-family:ui-monospace,Consolas,monospace; color:var(--muted); font-size:12px; }
+    footer { padding-top:20px; display:flex; justify-content:space-between; gap:16px; color:var(--muted); font-size:12px; }
+    @media (max-width:850px) { main { padding:25px 20px; } .overview { grid-template-columns:1fr 1.25fr; gap:14px; } .status-panel,.progress-panel { padding:21px; } .metrics { gap:14px; margin:14px 0; } .metric { padding:17px 20px; } th,td { padding-left:18px; padding-right:18px; } .state-label { font-size:21px; } .progress-value { font-size:37px; } .progress-head { align-items:flex-start; flex-direction:column; gap:6px; } .progress-breakdown { margin-top:18px; } }
+    @media (max-width:620px) { main { padding:22px 15px; } .masthead { align-items:flex-start; margin-bottom:20px; gap:12px; } h1 { font-size:23px; } .eyebrow { font-size:10px; } .refresh-line { flex-direction:column-reverse; align-items:flex-end; gap:5px; } .refresh-note { display:none; } .overview { grid-template-columns:1fr; } .state-desc { min-height:0; } .processes { margin:16px 0; } .progress-head { flex-direction:row; align-items:flex-end; margin-top:15px; } .metrics { grid-template-columns:1fr 1fr; } .metric:first-child { grid-column:1 / -1; } .metric:first-child .metric-value { font-size:31px; } .metric-value { font-size:25px; } .metric { padding:17px 19px; } .panel-header { padding:18px 20px 14px; } .details { grid-template-columns:1fr 1fr; gap:16px; } .detail:nth-child(3) { grid-column:1 / -1; } .task-panel { padding:19px 20px; } footer { flex-direction:column; gap:4px; } }
+    @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+    @media (max-width:620px) { .round-panel { padding:19px 20px; margin-top:14px; } .round-head { align-items:flex-start; flex-direction:column; gap:10px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header class="masthead">
+    <div><p class="eyebrow">股票数据 · 本地监测</p><h1>采集状态</h1></div>
+    <div class="refresh-area">
+      <div class="refresh-line"><span class="connection" id="connection" role="status">正在连接…</span><button class="refresh-button" id="refresh" type="button">立即刷新</button></div>
+      <p class="refresh-note">每 3 秒自动刷新 · 只读看板</p>
+    </div>
+  </header>
+
+  <div class="alert" id="stale-alert" role="alert" hidden></div>
+
+  <section class="overview" aria-label="采集概览">
+    <article class="panel status-panel">
+      <h2 class="section-label">当前采集任务</h2>
+      <div class="state" id="state"><span class="state-dot" aria-hidden="true"></span><span class="state-label" id="state-label">正在读取</span></div>
+      <p class="state-desc" id="state-desc">正在获取后台采集任务的最新状态。</p>
+      <div class="processes"><span class="process" id="collector">采集进程 · 待确认</span><span class="process" id="supervisor">状态记录 · 待确认</span></div>
+      <div class="daemon" aria-label="自动守护状态">
+        <p class="daemon-label" id="daemon-label">自动守护 · 正在读取</p>
+        <p class="daemon-desc" id="daemon-desc">正在确认自动重启是否启用。</p>
+        <p class="daemon-meta" id="daemon-retry-meta" hidden>本期自动补采 <span id="daemon-scope-retries">—</span> / <span id="daemon-scope-retry-limit">—</span> 轮</p>
+        <p class="daemon-meta" id="daemon-meta" hidden>历史累计重启 <span id="daemon-restarts">—</span> 次<span id="daemon-next-wrap" hidden> · 下次重启 <span id="daemon-next">—</span></span></p>
+        <p class="daemon-meta" id="daemon-reason" hidden></p>
+        <p class="daemon-meta" id="daemon-schedule" hidden>下次增量（北京时间）：<span id="daemon-next-collection">—</span></p>
+        <p class="daemon-meta" id="daemon-finished-wrap" hidden>本轮范围截至 <span id="daemon-finished">—</span></p>
+      </div>
+      <div class="status-bottom"><span>距最近进度事件</span><strong id="event-age">—</strong></div>
+    </article>
+
+    <article class="panel progress-panel">
+      <h2 class="section-label" id="overall-heading">全市场累计遍历进度</h2>
+      <p class="scope-note" id="overall-range">正在读取统计范围…</p>
+      <div class="progress-head"><div class="progress-value" id="percent">—</div><div class="progress-fraction"><span id="position">—</span> / <span id="total">—</span> 只</div></div>
+      <div class="progress-track" id="progress" role="progressbar" aria-label="全市场累计遍历进度" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="progress-breakdown">
+        <div><span class="mini-label" id="overall-verified-label">全范围连续核验通过</span><span class="mini-value" id="overall-verified">—</span> <span class="mini-label">只股票</span></div>
+        <div><span class="mini-label" id="overall-pending-label">全范围仍待核验通过</span><span class="mini-value" id="overall-pending">—</span> <span class="mini-label">只股票</span></div>
+      </div>
+      <div class="optional-policy" id="optional-policy" hidden>
+        <p><strong id="required-scope">当前必需范围：—</strong></p>
+        <p id="required-counts">正在读取必需范围核验情况…</p>
+        <p id="optional-counts">正在读取可暂缓范围核验情况…</p>
+        <p class="optional-note" id="optional-note">暂时跳过（不影响本轮完成），原始数据和待核验状态继续保留。</p>
+      </div>
+      <p class="progress-note" title="累计遍历：历史检查窗口已覆盖统计日期范围的股票，包含有异常的检查。连续核验：从统计起始日到截止日已连续通过核验的股票，不能由部分日线推定整股通过。分母为当前上市股票，名单变化时会调整。">累计遍历统计已覆盖此日期范围的股票，包含异常检查；补采不会重置。连续核验要求整个日期范围通过。遍历 100% ≠ 核验通过 100%。</p>
+      <p class="overall-status" id="overall-status" role="status">正在读取累计状态…</p>
+    </article>
+  </section>
+
+  <section class="panel round-panel" id="qfq-panel" aria-labelledby="qfq-heading" hidden>
+    <div class="round-head"><div><h2 id="qfq-heading">前复权行情覆盖</h2><p class="scope-note" id="qfq-range">正在读取统计范围…</p></div><div class="round-summary"><strong id="qfq-percent">—</strong><span id="qfq-verified">—</span> / <span id="qfq-total">—</span> 只已核验</div></div>
+    <div class="progress-track" id="qfq-progress" role="progressbar" aria-label="前复权完整覆盖" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" id="qfq-progress-fill"></div></div>
+    <div class="round-details"><span>前复权待补 <strong id="qfq-pending">—</strong> 只</span><span>当前截止日已核验 <strong id="qfq-rows">—</strong> 条</span><span id="qfq-required"></span><span id="qfq-optional"></span></div>
+    <p class="scope-note overall-status" id="qfq-status">前复权要求整个历史窗口属于同一基准；原始行情已完成不代表前复权已完成。</p>
+  </section>
+
+  <section class="panel round-panel" aria-labelledby="round-heading">
+    <div class="round-head"><div><h2 id="round-heading">本轮采集进度</h2><p class="scope-note" id="round-scope">正在读取本轮范围…</p></div><div class="round-summary"><strong id="round-percent">—</strong><span id="round-position">—</span> / <span id="round-total">—</span> 只</div></div>
+    <div class="progress-track" id="round-progress" role="progressbar" aria-label="本轮遍历进度" aria-valuemin="0" aria-valuemax="100"><div class="progress-fill" id="round-progress-fill"></div></div>
+    <div class="round-details"><span>本轮实际处理 <strong id="processed">—</strong> 只</span><span>本轮已跳过 <strong id="skipped">—</strong> 只</span><span id="round-deferred" hidden></span><span>本轮进度随新任务重新计算，累计进度见上方。</span></div>
+  </section>
+
+  <section class="metrics" aria-label="采集结果统计">
+    <article class="panel metric"><h2 class="section-label">本轮核验通过的原始日线</h2><p class="metric-value"><span id="verified-rows">—</span><span class="unit">条</span></p><p class="metric-caption">仅统计本轮任务，不代表全库累计<span id="qfq-round-rows"></span></p></article>
+    <article class="panel metric"><h2 class="section-label">本轮记录过核验问题的股票</h2><p class="metric-value"><span id="symbols-errors">—</span><span class="unit">只</span></p><p class="metric-caption">本轮 <span id="errors">—</span> 个核验问题 · <span id="warnings">—</span> 个警告（含暂缓范围）</p></article>
+    <article class="panel metric"><h2 class="section-label">本轮最近完成检查</h2><p class="metric-value" id="last-symbol">—</p><p class="metric-caption">最近完成检查的股票，非当前请求对象</p></article>
+  </section>
+
+  <aside class="notice-box" id="notices" aria-label="任务提示" hidden><ul id="notice-list"></ul></aside>
+
+  <section class="panel table-panel" aria-labelledby="recent-heading">
+    <div class="panel-header"><h2 id="recent-heading">本轮近期检查记录</h2><p class="panel-hint">最新完成在前 · 最多展示 12 只</p></div>
+    <div class="table-scroll">
+      <table><thead><tr><th scope="col">股票代码</th><th scope="col">遍历序号</th><th scope="col">核验通过</th><th scope="col">已检查</th><th scope="col">预期条数</th><th scope="col">核验问题</th><th scope="col">警告</th><th scope="col">处理结果</th></tr></thead><tbody id="recent-body"></tbody></table>
+    </div>
+    <div class="empty-state" id="empty">等待检查记录…</div>
+  </section>
+
+  <section class="panel task-panel" aria-labelledby="task-heading">
+    <h2 id="task-heading">当前任务</h2>
+    <dl class="details">
+      <div class="detail"><dt>本轮数据时间范围</dt><dd id="date-range">—</dd></div>
+      <div class="detail"><dt>任务开始时间</dt><dd id="started">—</dd></div>
+      <div class="detail"><dt>任务编号</dt><dd id="run-id">—</dd></div>
+      <div class="detail detail-wide"><dt>任务目录</dt><dd id="job-dir" class="path">—</dd></div>
+    </dl>
+  </section>
+  <footer><span>仅展示后台采集状态，不改变采集任务。</span><span id="snapshot-time">尚未获取状态快照</span></footer>
+</main>
+<script>
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const numberFormat = new Intl.NumberFormat("zh-CN");
+  const dateFormat = new Intl.DateTimeFormat("zh-CN", { timeZone:"Asia/Shanghai", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false });
+  const states = {
+    running: ["运行中", "后台采集进程正在运行，进度将随检查完成自动更新。", "good"],
+    stalled: ["运行中 · 近期无进度", "采集进程仍在运行，最近一段时间没有新的进度记录；可能正在等待请求或重试。", "warn"],
+    stopped: ["已停止", "未检测到采集进程。下方显示任务最后记录的进度。", "warn"],
+    completed: ["本轮已完成", "本轮任务已结束。全市场数据是否核验通过，请查看累计统计及任务提示。", "good"],
+    incomplete: ["本轮已结束 · 待核验", "本轮已收尾，仍有未通过核验或未处理的数据。请查看累计核验数量与本轮结果。", "warn"],
+    failed: ["任务失败", "任务记录了失败状态，请查看下方提示和最近的检查结果。", "bad"],
+    starting: ["正在启动", "后台任务已启动，正在等待首条采集进度。", "good"],
+    unknown: ["状态待确认", "现有信息不足以判断任务状态，请结合进程状态和任务提示查看。", "warn"],
+    unavailable: ["暂无状态数据", "当前还没有可用的采集状态，页面会继续自动刷新。", "warn"]
+  };
+  let lastSnapshot = null;
+  let lastReceivedAt = 0;
+  let timer = null;
+  let fetching = false;
+  let isStale = false;
+
+  function setText(id, value) { $(id).textContent = value == null || value === "" ? "—" : String(value); }
+  function formatNumber(value) { return typeof value === "number" && Number.isFinite(value) ? numberFormat.format(value) : "—"; }
+  function formatTime(value) {
+    if (!value) return "—";
+    const time = new Date(value);
+    return Number.isNaN(time.getTime()) ? String(value) : dateFormat.format(time);
+  }
+  function duration(seconds) {
+    if (!Number.isFinite(seconds)) return "—";
+    const value = Math.max(0, Math.floor(seconds));
+    if (value < 60) return value + " 秒";
+    if (value < 3600) return Math.floor(value / 60) + " 分 " + value % 60 + " 秒";
+    if (value < 86400) return Math.floor(value / 3600) + " 小时 " + Math.floor(value % 3600 / 60) + " 分";
+    return Math.floor(value / 86400) + " 天 " + Math.floor(value % 86400 / 3600) + " 小时";
+  }
+  function processLabel(id, name, value) {
+    setText(id, name + " · " + (value === true ? "运行中" : value === false ? "未运行" : "待确认"));
+    $(id).dataset.tone = value === true ? "good" : "neutral";
+  }
+  function dailyIdlePresentation(daemon) {
+    return daemon.last_scope_status === "needs_review"
+      ? ["本轮有待复核数据，等待下一次增量", "本次调度已结束，差异数据继续保留待复核；下次会采集新发布的日线。", "warn"]
+      : ["等待下次增量采集", "本次调度已结束，守护进程正在等待下一次增量。累计核验情况见全市场统计。", "good"];
+  }
+  function renderDaemon(daemon) {
+    const descriptions = {
+      watching: ["运行中", "正在监测采集状态，发生可恢复故障后会自动重启。", "good"],
+      backoff: ["等待重启", "采集已停止，正在等待自动重启；已有进度会保留。", "warn"],
+      cooldown: ["冷却中", "连续故障后暂缓重启，将在等待结束后再尝试。", "warn"],
+      waiting_for_process_identity: ["正在核实", "正在核实已有采集进程，确认前不会重复启动。", "warn"],
+      stopped: ["已停止", "自动守护已停止，后续故障不会自动重启。", "neutral"],
+      completed: ["已完成", "本次调度已结束，自动守护已结束。", "good"],
+      needs_review: ["等待复核", "本轮已结束，仍有数据需要复核；不会反复重抓这些差异。", "warn"],
+      blocked: ["需要处理", "遇到需要处理的问题，自动重启已暂停。", "warn"],
+      failed: ["发生异常", "自动守护发生异常，当前无法保证自动重启。", "bad"]
+    };
+    let presentation;
+    if (!daemon) presentation = ["未启用", "当前没有自动守护记录。", "neutral"];
+    else if (daemon.alive === null || daemon.alive === undefined) presentation = ["待确认", "暂时无法确认自动守护是否仍在运行。", "warn"];
+    else if (daemon.alive === false && ["watching", "backoff", "cooldown", "waiting_for_process_identity", "idle"].includes(daemon.status)) presentation = ["未运行", "守护进程已退出，当前不会自动重启采集。", "bad"];
+    else if (daemon.alive === true && daemon.mode === "daily" && daemon.status === "idle") presentation = dailyIdlePresentation(daemon);
+    else presentation = descriptions[daemon.status] || ["状态待确认", "暂时无法确认自动重启是否有效。", "warn"];
+    setText("daemon-label", "自动守护 · " + presentation[0]);
+    $("daemon-label").dataset.tone = presentation[2];
+    setText("daemon-desc", presentation[1]);
+    $("daemon-meta").hidden = !daemon;
+    setText("daemon-restarts", formatNumber(daemon?.restart_count));
+    $("daemon-retry-meta").hidden = !daemon;
+    setText("daemon-scope-retries", formatNumber(daemon?.scope_retry_count));
+    setText("daemon-scope-retry-limit", formatNumber(daemon?.policy?.scope_retry_limit));
+    const reasons = {
+      scope_retry_limit_reached: "本期自动补采已达到上限，剩余数据保留待核查。",
+      retry_no_progress: "补采未减少待处理股票，已停止继续补采。",
+      retry_scope_unavailable: "无法确定需要补采的股票范围，已停止自动补采。",
+      scope_verification_unconfirmed: "无法确认全市场核验结果，已停止自动补采并保留待核查状态。",
+      pending_data_review: "剩余数据需要核查，本期不再自动补采。",
+      price_basis_scope_changed: "采集价格口径已变化，正在安排全市场口径核验。",
+      qfq_policy_changed: "前复权来源配置已变化，正在按新配置补采全市场未完成的数据。"
+    };
+    const reason = reasons[daemon?.last_reason];
+    $("daemon-reason").hidden = !reason;
+    setText("daemon-reason", reason ? "最近调度说明：" + reason : "");
+    const waiting = daemon?.alive === true && ["backoff", "cooldown"].includes(daemon.status);
+    $("daemon-next-wrap").hidden = !waiting || !daemon.next_restart_at;
+    setText("daemon-next", formatTime(daemon?.next_restart_at));
+    const daily = daemon?.mode === "daily";
+    $("daemon-schedule").hidden = !daily || daemon.alive !== true || !daemon.next_collection_at;
+    setText("daemon-next-collection", formatTime(daemon?.next_collection_at));
+    $("daemon-finished-wrap").hidden = !daily || !daemon.finished_end_date;
+    setText("daemon-finished", daemon?.finished_end_date);
+  }
+  function updateAge() {
+    if (!lastSnapshot) return;
+    const baseAge = lastSnapshot.age_seconds;
+    const observedAt = Date.parse(lastSnapshot.observed_at);
+    const cacheAge = Number.isFinite(lastSnapshot.snapshot_age_seconds) ? Math.max(0, lastSnapshot.snapshot_age_seconds) : 0;
+    const elapsed = Number.isFinite(observedAt)
+      ? Math.max(0, (Date.now() - observedAt) / 1000)
+      : Math.max(0, (Date.now() - lastReceivedAt) / 1000) + cacheAge;
+    setText("event-age", typeof baseAge === "number" ? duration(baseAge + elapsed) : "暂无事件");
+  }
+  function render(data) {
+    let state = states[data.state] || states.unknown;
+    const daemon = data.daemon;
+    const overall = data.overall || {};
+    const available = overall.available === true;
+    const qfqEnabled = Array.isArray(overall.price_bases) && overall.price_bases.includes("qfq");
+    const qfq = overall.qfq || {};
+    const qfqAvailable = qfq.available === true;
+    // Historical counts are display-only; completion still requires fresh availability.
+    const overallHistorical = !available && overall.last_success?.available === true;
+    const overallDisplay = overallHistorical ? overall.last_success : overall;
+    const overallDisplayAvailable = available || overallHistorical;
+    const qfqHistorical = !qfqAvailable && qfq.last_success?.available === true;
+    const qfqDisplay = qfqHistorical ? qfq.last_success : qfq;
+    const qfqDisplayAvailable = qfqAvailable || qfqHistorical;
+    const marketNames = {sh:"沪市", sz:"深市", bj:"北交所"};
+    const optionalMarkets = Array.isArray(overall.optional_markets) ? overall.optional_markets.filter(market => Object.hasOwn(marketNames, market)) : [];
+    const requiredMarkets = Object.keys(marketNames).filter(market => !optionalMarkets.includes(market));
+    const marketLabel = markets => markets.length === 2 && markets.includes("sh") && markets.includes("sz") ? "沪深" : markets.map(market => marketNames[market]).join("、") || "无";
+    const requiredResult = daemon?.required_market_result;
+    const matchingPolicy = Array.isArray(requiredResult?.optional_markets) && [...requiredResult.optional_markets].sort().join(",") === [...optionalMarkets].sort().join(",");
+    const sameJob = typeof data.job_dir === "string" && (daemon?.handled_job === data.job_dir || daemon?.job_dir === data.job_dir);
+    const scopeFinished = ["idle", "completed"].includes(daemon?.status) && daemon?.last_scope_status === "completed" &&
+      typeof daemon?.finished_end_date === "string" && typeof overall.end === "string" && daemon.finished_end_date >= overall.end;
+    if (data.selection === "subset" && data.state === "completed") {
+      state = ["定向补采已结束", "本轮仅处理所选股票。全市场累计进度和待核验数量见累计统计。", "good"];
+    }
+    if (data.state === "incomplete" && data.processes?.collector === false && optionalMarkets.length && available &&
+        overall.required_pending === 0 && overall.optional_pending > 0 && sameJob && scopeFinished && matchingPolicy &&
+        requiredResult?.error_count_confirmed === true && requiredResult.errors === 0 &&
+        (!qfqEnabled || qfqAvailable && qfq.required_pending === 0)) {
+      state = ["必需范围已完成，" + marketLabel(optionalMarkets) + "暂时跳过", "守护已核对本轮结果：" + marketLabel(requiredMarkets) + "必需范围已完成；暂缓范围的原始数据和待核验状态继续保留。", "good"];
+    }
+    if (qfqEnabled && data.state === "completed" && (!qfqAvailable || qfq.required_pending > 0)) {
+      state = ["本轮已结束 · 前复权待补", "本轮任务已结束，前复权历史窗口尚未全部核验通过。请查看前复权覆盖和待补数量。", "warn"];
+    }
+    setText("state-label", state[0]);
+    setText("state-desc", state[1]);
+    $("state").dataset.tone = state[2];
+    processLabel("collector", "采集进程", data.processes?.collector);
+    processLabel("supervisor", "状态记录", data.processes?.supervisor);
+    renderDaemon(daemon);
+    setText("overall-heading", qfqEnabled ? "原始行情累计遍历进度" : "全市场累计遍历进度");
+    const percent = overallDisplayAvailable && typeof overallDisplay.percent === "number" && Number.isFinite(overallDisplay.percent) ? Math.max(0, Math.min(100, overallDisplay.percent)) : null;
+    setText("percent", percent === null ? "—" : percent.toFixed(1) + "%");
+    $("progress-fill").style.width = (percent ?? 0) + "%";
+    if (percent === null) $("progress").removeAttribute("aria-valuenow");
+    else $("progress").setAttribute("aria-valuenow", String(percent));
+    const verificationScope = optionalMarkets.length ? "required_" : "";
+    const verificationLabel = optionalMarkets.length ? "必需范围" : "全范围";
+    setText("overall-verified-label", verificationLabel + "连续核验通过");
+    setText("overall-pending-label", verificationLabel + "仍待核验通过");
+    for (const [id, field] of [["position", "visited"], ["total", "total"], ["overall-verified", verificationScope + "verified"], ["overall-pending", verificationScope + "pending"]]) {
+      setText(id, overallDisplayAvailable ? formatNumber(overallDisplay[field]) : "—");
+    }
+    setText("overall-range", overall.start || overall.end ? "统计范围：" + (overall.start || "—") + " 至 " + (overall.end || "—") : "统计范围暂不可用");
+    setText("overall-status", available ? "累计统计更新于 " + formatTime(overall.observed_at) + "（北京时间）" : "累计状态暂不可用" + (typeof overall.error === "string" && overall.error ? "：" + overall.error : "，等待统计恢复。"));
+    if (overallHistorical) setText("overall-status", "显示上次成功数据：" + formatTime(overallDisplay.observed_at) + "（北京时间）；本次刷新失败，正在自动重试。" + (overall.error || ""));
+    $("overall-status").dataset.tone = available ? "neutral" : "warn";
+    $("optional-policy").hidden = optionalMarkets.length === 0;
+    setText("required-scope", "当前必需范围：" + marketLabel(requiredMarkets));
+    const policyCount = field => overallDisplayAvailable ? formatNumber(overallDisplay[field]) : "—";
+    setText("required-counts", "连续核验通过 " + policyCount("required_verified") + " / " + policyCount("required_total") + " 只，仍待核验 " + policyCount("required_pending") + " 只。");
+    setText("optional-counts", marketLabel(optionalMarkets) + "暂时跳过（保留待核验记录）：" + policyCount("optional_pending") + " 只；连续核验通过 " + policyCount("optional_verified") + " / " + policyCount("optional_total") + " 只。");
+    setText("optional-note", marketLabel(optionalMarkets) + "待核验：暂时跳过（不影响本轮完成）。全市场真实统计仍包含这些股票，未标为核验通过。");
+    $("qfq-panel").hidden = !qfqEnabled;
+    const qfqPercent = qfqDisplayAvailable && typeof qfqDisplay.percent === "number" && Number.isFinite(qfqDisplay.percent) ? Math.max(0, Math.min(100, qfqDisplay.percent)) : null;
+    setText("qfq-percent", qfqPercent === null ? "—" : qfqPercent.toFixed(1) + "%");
+    $("qfq-progress-fill").style.width = (qfqPercent ?? 0) + "%";
+    if (qfqPercent === null) $("qfq-progress").removeAttribute("aria-valuenow");
+    else $("qfq-progress").setAttribute("aria-valuenow", String(qfqPercent));
+    for (const [id, field] of [["qfq-verified", "verified"], ["qfq-total", "total"], ["qfq-pending", "pending"], ["qfq-rows", "verified_rows"]]) {
+      setText(id, qfqDisplayAvailable ? formatNumber(qfqDisplay[field]) : "—");
+    }
+    setText("qfq-range", "前复权范围：" + (qfq.start || overall.start || "—") + " 至 " + (qfq.end || overall.end || "—"));
+    setText("qfq-required", optionalMarkets.length ? "必需范围待补 " + (qfqDisplayAvailable ? formatNumber(qfqDisplay.required_pending) : "—") + " 只" : "");
+    setText("qfq-optional", optionalMarkets.length ? marketLabel(optionalMarkets) + "暂缓 " + (qfqDisplayAvailable ? formatNumber(qfqDisplay.optional_pending) : "—") + " 只" : "");
+    setText("qfq-status", qfqAvailable ? "仅统计当前截止日已完整核验的前复权窗口；旧基准快照保留但不计为完成。原始行情进度独立显示。" : qfq.error || "前复权覆盖暂不可用，不能依据原始行情判定已完成。");
+    if (qfqHistorical) setText("qfq-status", "显示上次成功数据：" + formatTime(qfqDisplay.observed_at) + "（北京时间）；本次刷新失败，正在自动重试。" + (qfq.error || ""));
+    $("qfq-status").dataset.tone = qfqAvailable ? "neutral" : "warn";
+    const progress = data.progress || {};
+    const roundPercent = typeof progress.percent === "number" && Number.isFinite(progress.percent) ? Math.max(0, Math.min(100, progress.percent)) : null;
+    setText("round-percent", roundPercent === null ? "—" : roundPercent.toFixed(1) + "%");
+    $("round-progress-fill").style.width = (roundPercent ?? 0) + "%";
+    if (roundPercent === null) $("round-progress").removeAttribute("aria-valuenow");
+    else $("round-progress").setAttribute("aria-valuenow", String(roundPercent));
+    setText("round-heading", data.selection === "subset" ? "本轮定向补采进度" : "本轮采集进度");
+    setText("round-scope", data.selection === "subset" ? "仅处理所选股票，本轮完成不代表全市场完成。" : data.selection === "all" ? "本轮遍历全市场股票。" : "按当前任务记录展示，选股范围未记录。" );
+    for (const field of ["position", "total"]) setText("round-" + field, formatNumber(progress[field]));
+    for (const field of ["processed", "skipped", "warnings"]) setText(field, formatNumber(progress[field]));
+    setText("errors", formatNumber(progress.validation_errors ?? progress.errors));
+    const deferredCount = Array.isArray(progress.deferred_symbols) ? progress.deferred_symbols.length : 0;
+    $("round-deferred").hidden = deferredCount === 0;
+    setText("round-deferred", "本轮暂时跳过 " + formatNumber(deferredCount) + " 只（不影响本轮完成）");
+    setText("verified-rows", formatNumber(progress.verified_rows));
+    setText("qfq-round-rows", qfqEnabled ? " · 前复权 " + formatNumber(progress.qfq?.verified_rows) + " 条" : "");
+    setText("symbols-errors", formatNumber(progress.symbols_with_errors));
+    setText("last-symbol", progress.last_symbol);
+    const range = data.date_range || {};
+    setText("date-range", range.start || range.end ? (range.start || "—") + " 至 " + (range.end || "—") : null);
+    setText("started", formatTime(data.started_at));
+    setText("run-id", data.run_id);
+    setText("job-dir", data.job_dir);
+    setText("snapshot-time", "状态快照：" + formatTime(data.observed_at || new Date(lastReceivedAt).toISOString()));
+
+    const notices = Array.isArray(data.notices) ? data.notices.filter((item) => typeof item === "string") : [];
+    if (typeof data.error === "string" && data.error && !notices.includes(data.error)) notices.push(data.error);
+    $("notice-list").replaceChildren();
+    for (const notice of notices) {
+      const item = document.createElement("li");
+      item.textContent = notice;
+      $("notice-list").append(item);
+    }
+    $("notices").hidden = notices.length === 0;
+
+    const records = Array.isArray(data.recent) ? data.recent.slice(0, 12) : [];
+    $("recent-body").replaceChildren();
+    for (const record of records) {
+      if (!record || typeof record !== "object") continue;
+      const row = document.createElement("tr");
+      for (const field of ["symbol", "position", "verified", "checked", "expected", "errors", "warnings"]) {
+        const cell = document.createElement("td");
+        const value = field === "errors" ? record.validation_errors ?? record.errors : record[field];
+        cell.textContent = field === "symbol" ? String(value ?? "—") : formatNumber(value);
+        if ((field === "errors" || field === "warnings") && value > 0) cell.dataset.issue = "true";
+        row.append(cell);
+      }
+      const disposition = document.createElement("td");
+      disposition.textContent = record.deferred === true ? "暂时跳过（不影响本轮完成）" : (record.validation_errors ?? record.errors) > 0 ? "待核验" : "检查完成";
+      row.append(disposition);
+      $("recent-body").append(row);
+    }
+    $("empty").hidden = $("recent-body").childElementCount > 0;
+    setText("empty", "暂无已完成的股票检查记录");
+    updateAge();
+  }
+  function markStale(message) {
+    isStale = true;
+    setText("connection", "连接中断 · 自动重试");
+    $("connection").dataset.tone = "bad";
+    $("stale-alert").hidden = false;
+    setText("stale-alert", lastSnapshot ? "数据已过期：" + message + "。下方保留最后成功获取的快照（" + formatTime(new Date(lastReceivedAt).toISOString()) + "），不能代表当前运行状态。" : "暂时无法读取状态：" + message + "。页面会自动重试。");
+    if (!lastSnapshot) {
+      setText("state-label", "无法读取状态");
+      setText("state-desc", "等待状态接口恢复，页面会自动重新连接。");
+      $("state").dataset.tone = "bad";
+      setText("empty", "尚未获取检查记录");
+    }
+  }
+  async function refresh() {
+    if (fetching) return;
+    clearTimeout(timer);
+    fetching = true;
+    $("refresh").disabled = true;
+    if (!isStale) setText("connection", lastSnapshot ? "正在刷新…" : "正在连接…");
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      const response = await fetch("/api/status", { cache:"no-store", signal:controller.signal });
+      if (!response.ok) throw new Error("状态接口返回 HTTP " + response.status);
+      const data = await response.json();
+      if (!data || typeof data !== "object" || Array.isArray(data) || typeof data.state !== "string") throw new Error("状态接口返回了无法识别的数据");
+      lastReceivedAt = Date.now();
+      lastSnapshot = data;
+      render(data);
+      isStale = false;
+      $("stale-alert").hidden = true;
+      setText("connection", "已连接 · 自动刷新");
+      $("connection").dataset.tone = "good";
+    } catch (error) {
+      const message = error.name === "AbortError" ? "读取状态超时" : error instanceof SyntaxError ? "状态接口返回了无效数据" : error instanceof TypeError ? "无法连接本地状态服务" : error.message || "读取失败";
+      markStale(message);
+    } finally {
+      clearTimeout(timeout);
+      fetching = false;
+      $("refresh").disabled = false;
+      timer = setTimeout(refresh, 3000);
+    }
+  }
+  $("refresh").addEventListener("click", refresh);
+  window.addEventListener("online", refresh);
+  window.addEventListener("offline", () => markStale("浏览器连接已断开"));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  setInterval(updateAge, 1000);
+  refresh();
+</script>
+</body>
+</html>
