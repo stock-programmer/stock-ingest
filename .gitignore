@@ -1,0 +1,37 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+data/
+.collector.lock
+.daemon.lock
+.env
+.env.*
+!.env.example
+config.local.json
+
+# Local diagnostics and generated output
+/diagnostics/
+/network-diagnostics/
+/outputs/
+*.whl
+
+# Keep local research, captures and machine-specific files out of source control
+/source-research/
+/eastmoney-*.json
+/shenwan-*.json
+/shenwan-*.xls*
+/ingestion-plan.json
+*.log
+*.dump
+*.bak
+*.pem
+*.key
+*.pfx
+*.bundle
+pgpass.conf
+.pgpass
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
